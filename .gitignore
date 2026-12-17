@@ -19,3 +19,6 @@ ios/App/App/config.xml
 *.apk
 *.aab
 *.ipa
+
+# tester APK shared for testing (no signing key inside)
+!downloads/DailyAssistant-tester.apk

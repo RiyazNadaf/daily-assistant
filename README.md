@@ -7,11 +7,11 @@ A calm, private daily helper: tasks and steps, top 3, time blocks, meetings, wor
 ## 🙋 For testers
 
 ### Android phone
-1. Open **[Releases](../../releases/latest)** on your phone and download **DailyAssistant-tester.apk**.
+1. On your phone, tap **[Download the Android app](https://github.com/RiyazNadaf/daily-assistant/raw/main/downloads/DailyAssistant-tester.apk)** (DailyAssistant-tester.apk, about 8 MB).
 2. Tap the downloaded file. If Android asks, allow **Install unknown apps** for your browser.
 3. Open **Daily Assistant** and type your name. That's it!
 
-Updating: download the newer APK from Releases and install it over the old one. Your data stays.
+Updating: tap the same download link again and install the newer APK over the old one. Your data stays.
 
 ### iPhone (or any browser)
 1. Open the web app in **Safari**: **https://riyaznadaf.github.io/daily-assistant/**
