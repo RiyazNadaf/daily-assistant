@@ -35,3 +35,4 @@ See **[TESTING.md](TESTING.md)** for the 14-day test plan.
 - Build Android: `npm ci && npx cap sync android && cd android && ./gradlew assembleRelease`. Signing needs a `keystore.properties` file that is **never** committed.
 - Build iOS without a Mac: `codemagic.yaml` (Codemagic → TestFlight).
 - The mentor voices were made with [Piper](https://github.com/rhasspy/piper) from public-domain LibriVox voices (Cori, Kristin, John).
+- Icons are [Phosphor Icons](https://phosphoricons.com) by Helena Zhang and Tobias Fried (MIT licence, see `www/vendor/phosphor-LICENSE.txt`).
