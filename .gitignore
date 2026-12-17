@@ -1,0 +1,21 @@
+# never commit signing secrets
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+keystore.properties
+local.properties
+# build output
+node_modules/
+build/
+.gradle/
+android/app/src/main/assets/public/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+.idea/
+.DS_Store
+*.apk
+*.aab
+*.ipa

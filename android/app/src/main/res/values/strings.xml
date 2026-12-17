@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Daily Assistant</string>
+    <string name="title_activity_main">Daily Assistant</string>
+    <string name="package_name">com.nimmassathi.dailyassistant</string>
+    <string name="custom_url_scheme">com.nimmassathi.dailyassistant</string>
+    <string name="widget_desc">Today\'s top 3 tasks with tick buttons</string>
+</resources>

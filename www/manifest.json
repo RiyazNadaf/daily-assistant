@@ -1,0 +1,11 @@
+{
+  "name": "Daily Assistant",
+  "short_name": "Daily",
+  "description": "Local-first daily tracker for workouts, meditation, tasks, journaling, me time and sleep.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f0e8",
+  "theme_color": "#2f6f5e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
