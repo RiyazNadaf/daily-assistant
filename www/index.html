@@ -792,6 +792,39 @@ svg.ph .d,body.soft svg.ph .d{opacity:.32}
 nav#tabs button.active svg.ph{fill:var(--ic)!important}
 body:not(.soft) .hero .ei svg.ph,#toasts .ei svg.ph{fill:color-mix(in srgb,var(--ic) 62%,#fff)!important}
 body.soft:not(.dark) #toasts .ei svg.ph{fill:color-mix(in srgb,var(--ic) 62%,#fff)!important}
+
+/* ===================== v1.18: Deep focus mode ===================== */
+.fz-chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px}
+.fz-chips label{position:relative;cursor:pointer}
+.fz-chips input{position:absolute;opacity:0;pointer-events:none}
+.fz-chips input+span{display:inline-block;padding:8px 13px;border-radius:999px;background:var(--surface-3);color:var(--ink);font-size:14px;font-weight:600;box-shadow:inset 0 0 0 1px var(--line);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.fz-chips input:checked+span{background:color-mix(in srgb,var(--c-tasks) 18%,var(--surface-2));box-shadow:inset 0 0 0 1.5px var(--c-tasks)}
+.fz-chips input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+.fz h3{margin:14px 0 4px;font-size:14px}
+.fz .fz-sub{font-size:12.5px;color:var(--muted);margin:0 0 4px}
+.fz-today{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 6px}
+.fz-today .pill{font-size:12.5px}
+.fz-go{width:100%;margin-top:16px;font-size:16px;padding:13px}
+#study .intent{font-size:13.5px;opacity:.9;margin:2px 0 0;font-style:italic}
+#study .lastnote{font-size:12.5px;opacity:.8;margin:4px 0 0}
+#study .round{display:inline-block;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 9px;margin-left:6px}
+#study .back{font-size:13.5px;margin:6px 0 0;min-height:0}
+#study .park{display:flex;gap:6px;margin-top:10px}
+#study .park input{flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:12px;padding:8px 10px;min-width:0}
+#study .park input::placeholder{color:rgba(255,255,255,.7)}
+#study .park button{background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.35);color:#fff;box-shadow:none}
+#study .parked{font-size:12px;opacity:.8;margin-top:4px;min-height:14px}
+#study.plain{background:radial-gradient(90% 70% at 50% 35%,#24283a,#0c0d14)}
+#study.plain .win,#study.plain .desk,#study.plain .lamp,#study.plain .mug,#study.plain .steam,#study.plain .buddy{display:none}
+#study.plain .panel{margin:auto;background:transparent;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+#study.plain .time{font-size:84px}
+#study.brk .label{color:#ffe7b8}
+.fz-end .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.fz-end .chips button.on{outline:2px solid var(--acc);outline-offset:1px}
+.fz-end ul{text-align:left;margin:6px 0;padding-left:18px}
+.fz-end li{margin:3px 0}
+.fz-end textarea,.fz-end input{width:100%}
+@media (max-height:720px){#study .park{margin-top:6px}#study .intent,#study .lastnote{font-size:12px}}
 </style>
 </head>
 <body>
@@ -1094,7 +1127,7 @@ function heroHtml() {
       ${day.rest ? '<span class="rest-pill">🌿 Rest day · nudges paused</span>' : ''}</div>
       ${curStyle() === 'soft' ? mochiHtml(wins, from) : `<div class="ring" title="Today's glow"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" stroke="rgba(232,212,164,.18)" stroke-width="5" fill="none"/><circle id="ringArc" cx="40" cy="40" r="34" stroke="url(#gg)" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - Math.max(.04, from.lv))}" data-to="${C * (1 - Math.max(.04, lv))}" style="transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)"/><defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#e8d4a4"/><stop offset="1" stop-color="#b8914a"/></linearGradient></defs></svg><div class="n"><span id="ringN" data-from="${from.wins}" data-to="${wins}">${wins === 0 ? '✦' : from.wins}</span><small>${wins === 0 ? 'ready' : wins === 1 ? 'win' : 'wins'}</small></div></div>`}</div>
     ${day.checkin ? intentHtml(day, h) : `<div class="checkin"><div class="q">How are you feeling today, ${dear()}?</div><div class="moods">${MOODS.map(e => `<button data-action="checkin" data-mood="${e}">${e}</button>`).join('')}</div></div>`}
-    <div class="links"><button class="say" data-action="say" data-what="greet">${ICON.speaker} Hear my day</button><button class="ghost icon vpick say" data-action="voicePick" title="Choose the voice" aria-label="Choose the voice">🗣️</button>${h >= 17 ? '<button data-action="review">🌙 Evening review</button>' : ''}${day.rest ? '<button data-action="restDay">End rest day</button>' : ''}</div>
+    <div class="links"><button data-action="focusSetup">🎯 Focus</button><button class="say" data-action="say" data-what="greet">${ICON.speaker} Hear my day</button><button class="ghost icon vpick say" data-action="voicePick" title="Choose the voice" aria-label="Choose the voice">🗣️</button>${h >= 17 ? '<button data-action="review">🌙 Evening review</button>' : ''}${day.rest ? '<button data-action="restDay">End rest day</button>' : ''}</div>
     ${S.settings.lively !== false ? `<div class="ticker" aria-hidden="true"><div>${[...AFFIRM, ...AFFIRM].map(x => `<span>${x}</span>`).join('<i>✦</i>')}</div></div>` : ''}
   </section>`;
 }
@@ -1191,7 +1224,7 @@ function taskMenuHtml(id) {
     <div class="menu-grid">
       <button class="ghost" data-action="blkEdit" data-id="${t.id}">⏰ ${t.time ? `${t.time} · ${t.dur || 30} min` : 'Set a time'}</button>
       <button class="ghost" data-action="energy" data-id="${t.id}">${en}</button>
-      ${t.done ? '' : `<button class="ghost" data-action="focusTask" data-id="${t.id}">🎯 Focus ${S.settings.focusMin} min</button>`}
+      ${t.done ? '' : `<button class="ghost" data-action="focusSetup" data-id="${t.id}">🎯 Focus on this</button>`}
       <button class="ghost" data-action="topTask" data-id="${t.id}">${t.top ? '★ In top 3' : '☆ Add to top 3'}</button>
       <button class="ghost" data-action="copyTask" data-id="${t.id}">⧉ Copy / repeat</button>
       <button class="ghost" data-action="delTaskAsk" data-id="${t.id}">🗑 Delete</button>
@@ -1570,7 +1603,8 @@ function renderSettings(v) {
     <div class="themes">${THEMES.filter(t => t.style === curStyle()).map(t => `<button class="theme-sw ${S.settings.theme === t.k ? 'on' : ''}" data-action="setTheme" data-theme="${t.k}" style="--a:${t.sw[0]};--b:${t.sw[1]};--c2:${t.sw[2]}"><i></i><span>${t.name}</span></button>`).join('')}</div>
     <label class="chk" style="margin-top:12px"><input type="checkbox" data-change="lively" ${S.settings.lively !== false ? 'checked' : ''}> Lively motion (moving colours, gentle animations)</label>
     <p class="muted small" style="margin:10px 0 0">🎙️ Hold and drag the mic to move it. <button class="ghost small" data-action="fabReset">Put it back</button></p>
-    <label class="chk"><input type="checkbox" data-change="studyScene" ${S.settings.studyScene !== false ? 'checked' : ''}> Study-with-me scene during focus sessions</label>
+    <label class="chk"><input type="checkbox" data-change="studyScene" ${S.settings.studyScene !== false ? 'checked' : ''}> Study-with-me scene during focus sessions (off = a plain dark screen)</label>
+    <label class="chk"><input type="checkbox" data-change="focusHold" ${S.settings.focusHold !== false ? 'checked' : ''}> Hold my reminders while I focus (meetings and alarms still come through)</label>
     <h3>Dark mode</h3><div class="seg">${[['auto', 'Follow phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-action="setDark" data-mode="${k}" class="${S.settings.dark === k ? 'active' : ''}">${l}</button>`).join('')}</div></div></details>
   <details class="card fold" data-fold="set-iki" ${(S.ui.open["set-iki"] ?? false) ? "open" : ""}><summary><h2>✦ My ikigai</h2></summary><div class="body">
     ${ik.done ? `<div class="iki-ans">${Object.entries(IKI).filter(([k]) => ik[k]).map(([k, x]) => `<div><b>${x.e} ${x.q}</b><br>${esc(ik[k])}</div>`).join('')}</div>` : '<p class="muted" style="margin-top:0">Ikigai (生き甲斐) is your reason to get up in the morning. Three gentle questions, about 2 minutes.</p>'}
@@ -1664,6 +1698,7 @@ function showAlarm(title) {
     <div class="row center"><button class="ghost" data-action="snooze" data-title="${esc(title)}">Snooze 5 min</button><button data-action="dismissAlarm">Dismiss</button></div></div>`, true);
 }
 function fire(title, type, summary) {
+  if (focusHolding() && type !== 'alarm' && !/^Meeting at /.test(title)) { timer.fs.held.push(title); timerKeep(); return; }
   notify((type === 'alarm' ? '⏰ ' : '🔔 ') + title, summary ? "Open the app to see today's summary and write your journal." : 'Daily Assistant');
   if (type === 'alarm') { showAlarm(title); if (S.settings.voice.reminders) setTimeout(() => speak(`It's time, ${dear()}. ${title}.`), 1600); return; }
   chime(); toast('🔔 ' + title); if (S.settings.voice.reminders) speak(`A gentle reminder. ${title}.`);
@@ -1780,24 +1815,28 @@ let rainOn = false, rainAC = null, rainSrc = null, wakeLk = null;
 async function wakeOn() { try { if (navigator.wakeLock && !wakeLk) { wakeLk = await navigator.wakeLock.request('screen'); wakeLk.addEventListener('release', () => { wakeLk = null; }); } } catch (e) { } }
 function wakeOff() { try { wakeLk && wakeLk.release(); } catch (e) { } wakeLk = null; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && timer) wakeOn(); });
-function rainSet(on) {
-  rainOn = on;
-  if (!on) { try { rainSrc && rainSrc.stop(); } catch (e) { } rainSrc = null; return; }
+let noiseKind = '';
+function rainSet(on) { noiseSet(on ? 'rain' : ''); }
+function noiseSet(kind) {
+  try { rainSrc && rainSrc.stop(); } catch (e) { } rainSrc = null;
+  noiseKind = kind || ''; rainOn = noiseKind === 'rain';
+  if (!noiseKind) return;
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     rainAC = rainAC || new AC(); rainAC.resume && rainAC.resume();
     const len = rainAC.sampleRate * 4, buf = rainAC.createBuffer(1, len, rainAC.sampleRate), d = buf.getChannelData(0); let last = 0;
-    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5 + w * 0.015; }
+    const hum = noiseKind === 'hum';
+    for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + (hum ? 0.012 : 0.02) * w) / (hum ? 1.012 : 1.02); d[i] = last * (hum ? 5 : 3.5) + (hum ? 0 : w * 0.015); }
     const src = rainAC.createBufferSource(); src.buffer = buf; src.loop = true;
-    const f = rainAC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
-    const g = rainAC.createGain(); g.gain.value = 0.35;
+    const f = rainAC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = hum ? 380 : 1400;
+    const g = rainAC.createGain(); g.gain.value = hum ? 0.5 : 0.35;
     src.connect(f); f.connect(g); g.connect(rainAC.destination); src.start(); rainSrc = src;
   } catch (e) { }
 }
 function openStudy() {
   if (!timer || $('#study')) return;
   const h = new Date().getHours(), part = h >= 6 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'eve' : 'night';
-  const el = document.createElement('div'); el.id = 'study'; el.className = part + (rainOn ? ' raining' : '');
+  const el = document.createElement('div'); el.id = 'study'; el.className = part + (noiseKind === 'rain' ? ' raining' : '') + (S.settings.studyScene === false ? ' plain' : '') + (timer.kind === 'break' ? ' brk' : '');
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Study with me');
   const R = n => Math.round(Math.random() * n);
   const stars = Array.from({ length: 18 }, () => `<i class="star" style="left:${R(100)}%;top:${R(55)}%;animation-delay:-${R(30) / 10}s"></i>`).join('');
@@ -1805,8 +1844,7 @@ function openStudy() {
   const buddy = curStyle() === 'soft' ? mochiSvg('calm') : '<div style="font-size:72px;text-align:center;line-height:1">🪴</div>';
   el.innerHTML = `<div class="win"><div class="moon"></div>${stars}<div class="cl" style="top:20%;width:90px"></div><div class="cl" style="top:46%;width:60px;animation-delay:-18s"></div><div class="rain">${rain}</div></div>
     <div class="desk"></div><div class="lamp"><u></u><s></s><b></b></div><div class="steam"><i></i><i></i></div><div class="mug"></div><div class="buddy">${buddy}</div>
-    <div class="panel"><div class="label">Study with me</div><span class="stask">${esc(timer.label || 'Focus')}</span><div class="time" id="studyTime">--:--</div>
-    <div class="row"><button data-action="rainToggle" class="${rainOn ? 'on' : ''}">🌧 Rain sounds</button><button data-action="studyMin">Minimise</button><button data-action="stopTimer">Stop</button></div></div>`;
+    <div class="panel">${studyPanelHtml()}</div>`;
   document.body.appendChild(el);
   const left = Math.max(0, Math.ceil((timer.end - Date.now()) / 1000)); $('#studyTime').textContent = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
 }
@@ -1888,7 +1926,7 @@ function gong(n) {
 async function timerNotify(tm) {
   if (!NATIVE) return;
   try {
-    const title = { focus: '🎯 Focus session done!', med: '🧘 Meditation complete', nature: '🌳 Nature break done', break: '☕ Break over' }[tm.kind] || 'Timer done';
+    const title = tm.fs && tm.kind === 'focus' && tm.fs.round < tm.fs.rounds ? 'Round done. Time for a little break' : tm.fs && tm.kind === 'break' ? 'Break over. Ready when you are' : { focus: '🎯 Focus session done!', med: '🧘 Meditation complete', nature: '🌳 Nature break done', break: '☕ Break over' }[tm.kind] || 'Timer done';
     const body = tm.kind === 'med' ? 'Gently open your eyes. Well done.' : tm.kind === 'focus' ? 'Stand up and stretch for a minute 🧍' : 'Welcome back.';
     await NP.LocalNotifications.schedule({ notifications: [{ id: TIMER_NID, title: stripEmo(title), body: stripEmo(body), schedule: { at: new Date(tm.end + 1500), allowWhileIdle: true }, ...(IS_IOS && tm.kind === 'med' ? { sound: 'gong3.wav' } : {}), channelId: tm.kind === 'med' ? 'meditation' : 'reminders', smallIcon: 'ic_stat_notify', iconColor: '#2f6f5e', extra: { kind: 'timer' } }] });
   } catch (e) { }
@@ -1928,12 +1966,13 @@ const hmToMin = hm => { const [h, m] = (hm || '0:0').split(':').map(Number); ret
 const minToHm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 let timer = null;
 const TIMER_ICON = { med: '🧘', focus: '🎯', break: '☕', nature: '🌳' };
-function startTimer(kind, min, opts = {}) {
+function startTimer(kind, min, opts = {}, restore) {
   if (timer) return toast('A timer is already running. Stop it first.');
-  const end = Date.now() + min * 60000;
-  if (kind === 'med') gong(1); else chime();
+  const end = restore ? restore.end : Date.now() + min * 60000;
+  if (!restore) { if (kind === 'med') gong(1); else chime(); }
   const pill = document.createElement('div'); pill.id = 'timerPill'; pill.className = 'timer-pill'; document.body.appendChild(pill);
-  timer = { kind, min, end, forDate: todayStr(), ...opts };
+  timer = restore ? { ...restore } : { kind, min, end, forDate: todayStr(), ...opts };
+  timerKeep();
   if (kind === 'med' && S.settings.medGuide !== false) { timer.cues = medCues(min); timer.said = 0; }
   timerNotify(timer);
   const upd = () => {
@@ -1941,18 +1980,20 @@ function startTimer(kind, min, opts = {}) {
     const left = Math.max(0, timer.end - Date.now()), s = Math.ceil(left / 1000);
     const st = $('#studyTime') || $('#medTime'); if (st) st.textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
     if (timer.cues) { const el = Date.now() - (timer.end - timer.min * 60000); while (timer.said < timer.cues.length && timer.cues[timer.said].at <= el) { const c = timer.cues[timer.said++]; if (el - c.at < 8000) speak(c.text, { rate: 0.85 }); } }
-    pill.innerHTML = `${TIMER_ICON[kind]} ${kind === 'focus' ? '<button class="open" data-action="studyOpen">scene</button>' : kind === 'med' ? '<button class="open" data-action="medOpen">calm screen</button>' : ''} ${timer.label ? `<span class="small" style="font-weight:500;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(timer.label)}</span>` : ''} ${pad(Math.floor(s / 60))}:${pad(s % 60)} <button data-action="stopTimer">Stop</button>`;
+    pill.innerHTML = `${TIMER_ICON[kind]} ${kind === 'focus' || (kind === 'break' && timer.fs) ? '<button class="open" data-action="studyOpen">room</button>' : kind === 'med' ? '<button class="open" data-action="medOpen">calm screen</button>' : ''} ${timer.label ? `<span class="small" style="font-weight:500;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(timer.label)}</span>` : ''} ${pad(Math.floor(s / 60))}:${pad(s % 60)} <button data-action="stopTimer">Stop</button>`;
     if (left <= 0) finishTimer(true);
   };
   timer.int = setInterval(upd, 500);
   wakeOn();
-  if (kind === 'focus' && S.settings.studyScene !== false) openStudy();
+  if (kind === 'focus' && (timer.fs || S.settings.studyScene !== false)) openStudy();
+  if (kind === 'break' && timer.fs) openStudy();
+  if (timer.fs && timer.fs.sound && !restore) noiseSet(kind === 'focus' ? timer.fs.sound : '');
   if (kind === 'med') openMedRoom();
   upd();
 }
 function finishTimer(complete) {
   if (!timer) return;
-  const tm = timer; clearInterval(tm.int); timer = null;
+  const tm = timer; clearInterval(tm.int); timer = null; timerKeep();
   const se = $('#study'); se && se.remove(); rainSet(false); wakeOff();
   const mr = $('#medRoom'); mr && mr.remove(); timerNotifyCancel();
   const late = Date.now() - tm.end > 5000;
@@ -1967,6 +2008,10 @@ function finishTimer(complete) {
       toast(`🧘 ${tm.min} min of meditation logged. Beautiful!`);
     }
     else toast(done > 0 ? `Stopped. Logged ${done} min.` : 'Timer stopped (under a minute, not logged).');
+  } else if (tm.kind === 'focus' && tm.fs) {
+    focusRoundEnd(tm, complete, done, day, late);
+  } else if (tm.kind === 'break' && tm.fs) {
+    focusBreakEnd(tm, complete);
   } else if (tm.kind === 'focus') {
     if (done > 0) day.focus.push({ id: uid(), taskId: tm.taskId || '', title: tm.label || 'Focus', min: done, at: Date.now() });
     if (complete) {
@@ -1987,6 +2032,149 @@ function finishTimer(complete) {
   save(); render();
 }
 const startMed = min => startTimer('med', min);
+/* ============ v1.18: Deep focus mode ============ */
+// One calm setup sheet -> a quiet room with your intention, a place to park stray thoughts,
+// rounds with breaks in between, reminders held until you're done, and a gentle wrap-up.
+const TIMER_KEY = 'dailyAssistant.timer';
+const FZ_SOUND = { '': 'Silent', rain: '🌧 Rain', hum: '🌬 Soft hum' };
+const FZ_FEEL = [['flow', '🌟 In the flow'], ['steady', '🌿 Steady'], ['warm', '🌱 Warming up']];
+let lastFs = null, fzHiddenAt = 0;
+function timerKeep() {
+  try {
+    if (!timer || !(timer.kind === 'focus' || timer.kind === 'break')) { localStorage.removeItem(TIMER_KEY); return; }
+    const { int, cues, said, ...keep } = timer; localStorage.setItem(TIMER_KEY, JSON.stringify(keep));
+  } catch (e) { }
+}
+function focusHolding() { return !!(timer && timer.fs && timer.fs.hold); }
+function lastStopFor(taskId) {
+  if (!taskId) return '';
+  const ds = Object.keys(S.days).sort().reverse().slice(0, 60);
+  for (const d of ds) { const f = (S.days[d].focus || []).filter(x => x.taskId === taskId && x.next).pop(); if (f) return f.next; }
+  return '';
+}
+function focusTodayMin() { const d = S.days[todayStr()]; return d ? sum(d.focus || [], f => f.min) : 0; }
+function focusWeekMin() { let t = 0; for (let i = 0; i < 7; i++) { const d = S.days[addDays(todayStr(), -i)]; if (d) t += sum(d.focus || [], f => f.min); } return t; }
+const fzTask = id => id ? (getDay(todayStr(), false).tasks.find(t => t.id === id) || findTask(id)) : null;
+const hm = m => m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+function openFocusSetup(taskId) {
+  if (timer) { if (timer.kind === 'focus' || timer.fs) { openStudy(); return; } return toast('A timer is already running. Stop it first.'); }
+  const day = getDay(todayStr(), false), open = day.tasks.filter(t => !t.done);
+  const pre = taskId && open.some(t => t.id === taskId) ? taskId : (open.find(t => t.doing) || open.find(t => t.top) || open[0] || {}).id || '';
+  const L = S.settings.fzLast || {}, mins = [15, 25, 45, 60, 90], cur = L.min || S.settings.focusMin || 25;
+  if (!mins.includes(cur)) mins.splice(mins.findIndex(x => x > cur) < 0 ? mins.length : mins.findIndex(x => x > cur), 0, cur);
+  const tdy = focusTodayMin(), wk = focusWeekMin();
+  const chip = (name, val, label, on) => `<label><input type="radio" name="${name}" value="${esc(val)}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+  openModal(`<div class="sheet-h" style="--c:var(--c-tasks)"><span class="sh-ic">🎯</span><h2>Focus mode</h2><button class="icon" data-action="closeModal" aria-label="Close">✕</button></div>
+  <form class="fz" data-form="focusGo">
+    ${tdy || wk ? `<div class="fz-today">${tdy ? `<span class="pill">✦ ${hm(tdy)} focused today</span>` : ''}${wk > tdy ? `<span class="pill">${hm(wk)} this week</span>` : ''}</div>` : `<p class="fz-sub">A quiet room for one thing at a time, ${dear()}. Everything else can wait.</p>`}
+    <h3>What will you focus on?</h3>
+    <div class="fz-chips">${open.slice(0, 8).map(t => chip('task', t.id, esc(t.title), t.id === pre)).join('')}${chip('task', '', '✎ Something else', !pre)}</div>
+    <input name="other" id="fzOther" placeholder="Something else… (optional)" maxlength="120" style="margin-top:6px;width:100%">
+    <h3>What does "done" look like? <span class="muted small">(optional)</span></h3>
+    <input name="intent" id="fzIntent" placeholder="e.g. First draft of the intro" maxlength="140" style="width:100%">
+    <h3>How long?</h3>
+    <div class="fz-chips">${mins.map(m => chip('min', m, `${m} min`, m === cur)).join('')}</div>
+    <h3>Rounds</h3><p class="fz-sub">Each round ends with a ${S.settings.breakMin}-minute break.</p>
+    <div class="fz-chips">${[1, 2, 3, 4].map(n => chip('rounds', n, n === 1 ? 'Just one' : String(n), n === (L.rounds || 1))).join('')}</div>
+    <h3>Sound</h3>
+    <div class="fz-chips">${Object.entries(FZ_SOUND).map(([k, l]) => chip('sound', k, l, k === (L.sound ?? ''))).join('')}</div>
+    <p class="fz-sub" style="margin-top:12px">🔔 ${S.settings.focusHold !== false ? 'I\'ll hold your reminders until you\'re done. Meetings and alarms still come through.' : 'Reminders will come through as usual (change this in Profile).'}${NATIVE ? ' For full quiet, turn on Do Not Disturb on your phone too.' : ''}</p>
+    <button class="fz-go shine">Begin focus</button>
+  </form>`, false, true);
+  $('#modalBox').classList.add('sheet'); sheetId = null;
+}
+function startFocusFromForm(fd) {
+  const day = getDay(todayStr(), false), t = fd.task ? day.tasks.find(x => x.id === fd.task) : null;
+  const other = (fd.other || '').trim();
+  const min = Math.max(1, Math.min(180, +fd.min || S.settings.focusMin || 25)), rounds = Math.max(1, Math.min(6, +fd.rounds || 1));
+  S.settings.fzLast = { min, rounds, sound: fd.sound || '' }; save();
+  closeModal();
+  startFocusSession({ taskId: t && !other ? t.id : '', label: other || (t ? t.title : 'Focus'), intent: (fd.intent || '').trim().slice(0, 140), min, rounds, round: 1, sound: fd.sound || '' });
+}
+function startFocusSession(o) {
+  const fs = { taskId: o.taskId || '', label: o.label || 'Focus', intent: o.intent || '', min: o.min, rounds: o.rounds || 1, round: o.round || 1, sound: o.sound || '', hold: S.settings.focusHold !== false, held: o.held || [], parked: o.parked || [], focused: o.focused || 0, began: o.began || Date.now() };
+  if (fs.taskId) { const t = fzTask(fs.taskId); if (t && !t.done) { t.doing = true; save(); } }
+  startTimer('focus', fs.min, { taskId: fs.taskId, label: fs.label, fs });
+  if (fs.round === 1) toast(pickOne([`🎯 Focus on. You've got this, ${dear()}.`, '🎯 One thing at a time. I\'ll keep everything else safe.', `🎯 Deep breath. Let's begin, ${dear()}.`]));
+}
+function studyPanelHtml() {
+  const tm = timer; if (!tm) return '';
+  const fs = tm.fs, brk = tm.kind === 'break';
+  if (!fs) return `<div class="label">Study with me</div><span class="stask">${esc(tm.label || 'Focus')}</span><div class="time" id="studyTime">--:--</div>
+    <div class="row"><button data-action="rainToggle" class="${rainOn ? 'on' : ''}">🌧 Rain sounds</button><button data-action="studyMin">Minimise</button><button data-action="stopTimer">Stop</button></div>`;
+  const last = !brk && fs.round === 1 ? lastStopFor(fs.taskId) : '';
+  const rlab = fs.rounds > 1 && !brk ? `<span class="round">${fs.round === fs.rounds ? 'last round' : 'round ' + fs.round}</span>` : '';
+  return `<div class="label">${brk ? 'Little break · stretch, sip water' : 'Focus mode'}${rlab}</div>
+    <span class="stask">${esc(fs.label)}</span>${fs.intent && !brk ? `<p class="intent">Done looks like: ${esc(fs.intent)}</p>` : ''}${last ? `<p class="lastnote">Last time you stopped at: ${esc(last)}</p>` : ''}
+    <div class="time" id="studyTime">--:--</div><p class="back" id="fzBack"></p>
+    ${brk ? '' : `<div class="park"><input id="fzPark" placeholder="Stray thought? Park it here" maxlength="200" aria-label="Park a thought for later" enterkeyhint="done"><button data-action="fzPark">Park</button></div><div class="parked" id="fzParked">${fs.parked.length ? 'Parked thoughts wait for you at the end ✨' : ''}</div>`}
+    <div class="row">${brk ? '' : `<button data-action="fzSound">${FZ_SOUND[fs.sound || '']}</button>`}<button data-action="studyMin">Minimise</button><button data-action="stopTimer">${brk ? 'Skip break' : 'End session'}</button></div>`;
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'fzPark') { e.preventDefault(); actions.fzPark(); } });
+document.addEventListener('visibilitychange', () => {
+  if (!timer || timer.kind !== 'focus' || !timer.fs) return;
+  if (document.hidden) { fzHiddenAt = Date.now(); return; }
+  if (fzHiddenAt && Date.now() - fzHiddenAt > 20000) {
+    const b = $('#fzBack'); if (b) { b.textContent = pickOne([`Welcome back, ${dear()}. Your task is right here waiting.`, 'Welcome back. One small step, then the next 🌿', `Back again. Gently pick up where you were, ${dear()}.`]); setTimeout(() => { b.textContent = ''; }, 9000); }
+  }
+  fzHiddenAt = 0;
+});
+function focusRoundEnd(tm, complete, done, day, late) {
+  const fs = tm.fs;
+  if (done > 0) { day.focus.push({ id: uid(), taskId: fs.taskId || '', title: fs.label || 'Focus', min: done, at: Date.now() }); fs.focused += done; }
+  noiseSet('');
+  if (complete && fs.round < fs.rounds) {
+    chime(); setTimeout(chime, 900);
+    notify('Round done. Time for a little break', 'Stand up, stretch, sip some water.');
+    toast(pickOne([`✦ Round ${fs.round} done, ${dear()}. Little break now.`, `✦ Lovely work. Stretch and breathe for a minute.`]));
+    setTimeout(() => startTimer('break', S.settings.breakMin, { label: 'Break', fs }), 30);
+    return;
+  }
+  if (complete) { chime(); setTimeout(chime, 900); notify('🎯 Focus session done!', 'Lovely work. Take a moment to stretch.'); }
+  focusEndModal(fs, complete);
+}
+function focusBreakEnd(tm, complete) {
+  const fs = tm.fs;
+  if (complete) { chime(); notify('Break over. Ready when you are', `Round ${fs.round + 1}: ${fs.label}`); }
+  setTimeout(() => startTimer('focus', fs.min, { taskId: fs.taskId, label: fs.label, fs: { ...fs, round: fs.round + 1 } }), 30);
+}
+function focusEndModal(fs, complete) {
+  lastFs = { taskId: fs.taskId, label: fs.label, intent: fs.intent, min: fs.min, rounds: fs.rounds, sound: fs.sound };
+  const t = fzTask(fs.taskId);
+  const head = fs.focused >= 1 ? (complete ? pickOne([`Beautiful focus, ${dear()}!`, `You showed up and did the work, ${dear()} ✨`, 'That was real, deep work 🌟']) : `Nice, ${dear()}. ${hm(fs.focused)} of focus counts.`) : `That's okay, ${dear()}. Starting is the bravest part.`;
+  openModal(`<div class="alarm fz-end" data-feel=""><div class="alarm-icon" style="animation:none">🎯</div>
+    <h2>${head}</h2>${fs.focused >= 1 ? `<p class="muted">${hm(fs.focused)} on ${esc(fs.label)}</p>` : ''}
+    ${fs.focused >= 1 ? `<p style="margin:10px 0 2px">How did it feel?</p><div class="chips">${FZ_FEEL.map(([k, l]) => `<button class="ghost" data-action="fzFeel" data-feel="${k}">${l}</button>`).join('')}</div>` : ''}
+    ${fs.taskId && t && !t.done ? `<label class="small muted" style="display:block;text-align:left;margin-top:8px">Where did you stop? A note for next time (optional)<input id="fzNextNote" maxlength="160" placeholder="e.g. Halfway through slide 4"></label>
+      <label class="chk" style="justify-content:flex-start;margin-top:8px"><input type="checkbox" id="fzTaskDone"> Mark "${esc(t.title)}" as done</label>` : ''}
+    ${fs.parked.length ? `<div style="text-align:left;margin-top:12px"><b>Thoughts you parked</b><ul>${fs.parked.map((p, i) => `<li><label class="chk"><input type="checkbox" class="fzPk" data-i="${i}" checked> ${esc(p)}</label></li>`).join('')}</ul><p class="small muted" style="margin:0">Ticked ones become tasks for today.</p></div>` : ''}
+    ${fs.held.length ? `<div style="text-align:left;margin-top:12px"><b>While you focused, I kept these for you</b><ul>${fs.held.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}
+    <div class="row center" style="margin-top:14px"><button data-action="fzDone">Done</button>${fs.focused >= 1 ? `<button class="ghost" data-action="fzNext">Another session</button>` : ''}<button class="ghost" data-action="fzDone" data-then="nature">🌳 Nature break</button></div></div>`, true, true);
+  $('#modalBox').dataset.fs = JSON.stringify({ taskId: fs.taskId, parked: fs.parked });
+}
+function focusWrapUp(box) {
+  const raw = $('#modalBox').dataset.fs; let fs = {}; try { fs = JSON.parse(raw || '{}'); } catch (e) { }
+  const day = getDay(todayStr(), true), feel = box && box.dataset.feel;
+  const nn = $('#fzNextNote'), next = nn ? nn.value.trim() : '', dn = $('#fzTaskDone');
+  const last = [...day.focus].reverse().find(f => f.taskId === (fs.taskId || '')) || null;
+  if (last && feel) last.feel = feel;
+  if (last && next) last.next = next.slice(0, 160);
+  else if (!last && next && fs.taskId) day.focus.push({ id: uid(), taskId: fs.taskId, title: (fzTask(fs.taskId) || {}).title || 'Focus', min: 0, at: Date.now(), next: next.slice(0, 160) });
+  let added = 0;
+  document.querySelectorAll('#modalBox .fzPk').forEach(c => { if (c.checked && fs.parked && fs.parked[+c.dataset.i]) { day.tasks.push({ id: uid(), title: fs.parked[+c.dataset.i], time: '', done: false, subtasks: [] }); added++; } });
+  let finished = false;
+  if (fs.taskId) { const t = fzTask(fs.taskId); if (t) { if (dn && dn.checked && !t.done) { t.done = true; t.doing = false; (t.subtasks || []).forEach(x => x.done = true); finished = true; } } }
+  save(); closeModal(); if (finished) { chime(); celebrate(); } render();
+  if (box && box.dataset.then === 'nature') { startTimer('nature', 10, { label: 'Nature break' }); return; }
+  toast(added ? `✦ ${plural(added, 'parked thought')} added to today.` : dn && dn.checked ? `✦ Done and dusted, ${dear()}!` : `✦ Saved. Rest those eyes a moment, ${dear()}.`);
+}
+function restoreTimer() {
+  let t = null; try { t = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null'); } catch (e) { }
+  if (!t || !t.end || !(t.kind === 'focus' || t.kind === 'break')) { try { localStorage.removeItem(TIMER_KEY); } catch (e) { } return; }
+  if (Date.now() - t.end > 12 * 3600000) { localStorage.removeItem(TIMER_KEY); return; }
+  startTimer(t.kind, t.min, {}, t);
+}
+
 
 /* ============ Guided breathing ============ */
 let breath = null;
@@ -2415,6 +2603,7 @@ $('#icsFile').addEventListener('change', async e => {
 /* ============ Event handlers ============ */
 const findTask = id => getDay(sel, false).tasks.find(t => t.id === id);
 const forms = {
+  focusGo(fd) { startFocusFromForm(fd); },
   addTask(fd) { const title = fd.title.trim(); if (!title) return; getDay(sel, true).tasks.push({ id: uid(), title, time: fd.time || '', done: false, subtasks: [] }); save(); render(); $('#taskTitle') && $('#taskTitle').focus(); },
   addSub(fd, f) {
     const t = findTask(f.dataset.id); const title = fd.title.trim(); if (!t || !title) return;
@@ -2537,6 +2726,12 @@ const actions = {
   natureBreak() { closeModal(); startTimer('nature', 10, { label: 'Nature break' }); },
   studyOpen() { openStudy(); },
   studyMin() { const e = $('#study'); e && e.remove(); },
+  focusSetup(d) { openFocusSetup(d && d.id); },
+  fzSound(d, el) { if (!timer || !timer.fs) return; const order = ['', 'rain', 'hum']; const k = order[(order.indexOf(timer.fs.sound || '') + 1) % 3]; timer.fs.sound = k; timerKeep(); if (timer.kind === 'focus') noiseSet(k); const e = $('#study'); if (e) { e.classList.toggle('raining', k === 'rain'); } el.textContent = FZ_SOUND[k]; },
+  fzPark(d, el) { const i = $('#fzPark'); if (!i) return; const x = i.value.trim(); if (!x || !timer || !timer.fs) { i.focus(); return; } timer.fs.parked.push(x.slice(0, 200)); timerKeep(); i.value = ''; const p = $('#fzParked'); if (p) p.textContent = pickOne(['Parked. It will wait for you 🌿', 'Safe and saved. Back to it ✨', 'Got it. Your mind is free again 🌿']); },
+  fzFeel(d, el) { el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); const f = el.closest('.fz-end'); f && (f.dataset.feel = d.feel); },
+  fzDone(d, el) { const b = el.closest('.fz-end'); if (b) b.dataset.then = d.then || ''; focusWrapUp(b); },
+  fzNext(d) { closeModal(); const fs = lastFs; if (!fs) return; startFocusSession({ ...fs, round: 1 }); },
   rainToggle(d, el) { rainSet(!rainOn); const e = $('#study'); e && e.classList.toggle('raining', rainOn); el && el.classList.toggle('on', rainOn); },
   shareWeek(d) { shareWeek(d.end); },
   shareGo() { shareGo(); },
@@ -2618,6 +2813,7 @@ const changes = {
   expAud(el) { openExport(el.value); },
   lively(el) { S.settings.lively = el.checked; save(); render(); },
   studyScene(el) { S.settings.studyScene = el.checked; save(); render(); },
+  focusHold(el) { S.settings.focusHold = el.checked; save(); },
   toggleRem(el) { const r = S.reminders.find(x => x.id === el.dataset.id); if (r) { r.enabled = el.checked; save(); render(); } }
 };
 let mochiHop = false;
@@ -3004,6 +3200,7 @@ async function initNative() {
   if (NP.App) {
     NP.App.addListener('backButton', () => {
       if ($('#study')) { $('#study').remove(); return; }
+      if (!$('#modal').classList.contains('hidden') && $('#modalBox .fz-end')) return;
       if ($('#medRoom')) { $('#medRoom').remove(); return; }
       if ($('#breathRoom')) { actions.stopBreath(); return; }
       if (!$('#modal').classList.contains('hidden')) { if (!modalLocked) closeModal(); return; }
@@ -3495,7 +3692,7 @@ function interpret(raw) {
   if (/\b(nature (break|walk)|forest bath\w*|shinrin\w*)\b/.test(lo)) return { raw, kind: 'nature', label: 'Start a 10-minute nature break', reply: '', run: () => startTimer('nature', 10, { label: 'Nature break' }) };
   if (/\b(focus|pomodoro|deep work|study with me)\b/.test(lo) && /\b(start|begin|time|session|timer|study)\b/.test(lo)) {
     const mm = mins || S.settings.focusMin;
-    return { raw, kind: 'focus', label: `Start a ${mm}-minute focus session`, reply: '', run: () => startTimer('focus', mm, { label: 'Focus' }) };
+    return { raw, kind: 'focus', label: `Start a ${mm}-minute focus session`, reply: '', run: () => mins ? startTimer('focus', mm, { label: 'Focus' }) : actions.focusSetup({}) };
   }
   if (/\b(meditat\w*|breath\w*)\b/.test(lo)) {
     if (/\bbreath/.test(lo) && !mins) return { raw, kind: 'med', label: 'Start a 1-minute guided breathing', reply: '', run: () => startBreathing() };
@@ -3551,6 +3748,7 @@ if (!NATIVE && 'serviceWorker' in navigator && location.protocol.startsWith('htt
 render();
 tick();
 setInterval(tick, 15000);
+restoreTimer();
 initNative().then(initVoice);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 </script>
