@@ -1928,7 +1928,7 @@ async function timerNotify(tm) {
   try {
     const title = tm.fs && tm.kind === 'focus' && tm.fs.round < tm.fs.rounds ? 'Round done. Time for a little break' : tm.fs && tm.kind === 'break' ? 'Break over. Ready when you are' : { focus: '🎯 Focus session done!', med: '🧘 Meditation complete', nature: '🌳 Nature break done', break: '☕ Break over' }[tm.kind] || 'Timer done';
     const body = tm.kind === 'med' ? 'Gently open your eyes. Well done.' : tm.kind === 'focus' ? 'Stand up and stretch for a minute 🧍' : 'Welcome back.';
-    await NP.LocalNotifications.schedule({ notifications: [{ id: TIMER_NID, title: stripEmo(title), body: stripEmo(body), schedule: { at: new Date(tm.end + 1500), allowWhileIdle: true }, ...(IS_IOS && tm.kind === 'med' ? { sound: 'gong3.wav' } : {}), channelId: tm.kind === 'med' ? 'meditation' : 'reminders', smallIcon: 'ic_stat_notify', iconColor: '#2f6f5e', extra: { kind: 'timer' } }] });
+    await NP.LocalNotifications.schedule({ notifications: [{ id: TIMER_NID, title: stripEmo(title), body: stripEmo(body), schedule: { at: new Date(tm.end + 1500), allowWhileIdle: true }, ...(IS_IOS && tm.kind === 'med' ? { sound: 'gong3.wav' } : {}), channelId: tm.kind === 'med' ? 'meditation' : tm.fs && dndPass() ? 'focus_pass' : 'reminders', smallIcon: 'ic_stat_notify', iconColor: '#2f6f5e', extra: { kind: 'timer' } }] });
   } catch (e) { }
 }
 function timerNotifyCancel() { if (NATIVE) { try { NP.LocalNotifications.cancel({ notifications: [{ id: TIMER_NID }] }); } catch (e) { } } }
@@ -2078,7 +2078,8 @@ function openFocusSetup(taskId) {
     <div class="fz-chips">${[1, 2, 3, 4].map(n => chip('rounds', n, n === 1 ? 'Just one' : String(n), n === (L.rounds || 1))).join('')}</div>
     <h3>Sound</h3>
     <div class="fz-chips">${Object.entries(FZ_SOUND).map(([k, l]) => chip('sound', k, l, k === (L.sound ?? ''))).join('')}</div>
-    <p class="fz-sub" style="margin-top:12px">🔔 ${S.settings.focusHold !== false ? 'I\'ll hold your reminders until you\'re done. Meetings and alarms still come through.' : 'Reminders will come through as usual (change this in Profile).'}${NATIVE ? ' For full quiet, turn on Do Not Disturb on your phone too.' : ''}</p>
+    <p class="fz-sub" style="margin-top:12px">🔔 ${S.settings.focusHold !== false ? 'I\'ll pause this app\'s reminders until you\'re done. Meetings and alarms still come through.' : 'Reminders will come through as usual (change this in Profile).'}${IS_ANDROID && NP.FocusQuiet ? '' : NATIVE ? ' For quiet from other apps too, turn on Do Not Disturb on your phone.' : ''}</p>
+    ${IS_ANDROID && NP.FocusQuiet ? `<label class="chk" style="margin-top:6px"><input type="checkbox" name="dnd" data-change="fzDnd" ${S.settings.focusDnd ? 'checked' : ''}> Quiet other apps too (Do Not Disturb). It turns off by itself when you finish.</label>` : ''}
     <button class="fz-go shine">Begin focus</button>
   </form>`, false, true);
   $('#modalBox').classList.add('sheet'); sheetId = null;
@@ -2095,6 +2096,7 @@ function startFocusSession(o) {
   const fs = { taskId: o.taskId || '', label: o.label || 'Focus', intent: o.intent || '', min: o.min, rounds: o.rounds || 1, round: o.round || 1, sound: o.sound || '', hold: S.settings.focusHold !== false, held: o.held || [], parked: o.parked || [], focused: o.focused || 0, began: o.began || Date.now() };
   if (fs.taskId) { const t = fzTask(fs.taskId); if (t && !t.done) { t.doing = true; save(); } }
   startTimer('focus', fs.min, { taskId: fs.taskId, label: fs.label, fs });
+  if (fs.round === 1) { scheduleNativeSoon(); dndOn(); }
   if (fs.round === 1) toast(pickOne([`🎯 Focus on. You've got this, ${dear()}.`, '🎯 One thing at a time. I\'ll keep everything else safe.', `🎯 Deep breath. Let's begin, ${dear()}.`]));
 }
 function studyPanelHtml() {
@@ -2139,6 +2141,9 @@ function focusBreakEnd(tm, complete) {
   setTimeout(() => startTimer('focus', fs.min, { taskId: fs.taskId, label: fs.label, fs: { ...fs, round: fs.round + 1 } }), 30);
 }
 function focusEndModal(fs, complete) {
+  dndOff(); scheduleNativeSoon();
+  const now = Date.now(), seen = new Set(fs.held.map(h => stripEmo(h).replace(/^Task: /, '').trim()));
+  for (const k of fs.skipped || []) { const x = stripEmo(k.title).trim(); if (k.at <= now && !seen.has(x)) { seen.add(x); fs.held.push(x); } }
   lastFs = { taskId: fs.taskId, label: fs.label, intent: fs.intent, min: fs.min, rounds: fs.rounds, sound: fs.sound };
   const t = fzTask(fs.taskId);
   const head = fs.focused >= 1 ? (complete ? pickOne([`Beautiful focus, ${dear()}!`, `You showed up and did the work, ${dear()} ✨`, 'That was real, deep work 🌟']) : `Nice, ${dear()}. ${hm(fs.focused)} of focus counts.`) : `That's okay, ${dear()}. Starting is the bravest part.`;
@@ -2168,11 +2173,51 @@ function focusWrapUp(box) {
   if (box && box.dataset.then === 'nature') { startTimer('nature', 10, { label: 'Nature break' }); return; }
   toast(added ? `✦ ${plural(added, 'parked thought')} added to today.` : dn && dn.checked ? `✦ Done and dusted, ${dear()}!` : `✦ Saved. Rest those eyes a moment, ${dear()}.`);
 }
+
+/* Focus mode on Android: pause the app's own scheduled reminders, and (with permission) Do Not Disturb */
+let dndWaiting = false, dndBackTask = '';
+function dndPass() { return !!(IS_ANDROID && S.settings.dndPass); }
+function focusSessionEnd(tm) { tm = tm || timer; if (!tm || !tm.fs) return 0; const fs = tm.fs, left = tm.kind === 'focus' ? fs.rounds - fs.round : fs.rounds - fs.round; return tm.end + (tm.kind === 'focus' ? left * (S.settings.breakMin + fs.min) : fs.min + Math.max(0, left - 1) * (S.settings.breakMin + fs.min)) * 60000; }
+function focusFilterNative(evs) {
+  if (!focusHolding()) return evs;
+  const until = focusSessionEnd(), fs = timer.fs; fs.skipped = fs.skipped || [];
+  return evs.filter(e => {
+    const keep = e.alarm || (e.extra && e.extra.kind === 'meeting') || e.at.getTime() > until;
+    if (!keep && !fs.skipped.some(k => k.at === e.at.getTime() && k.title === e.title)) fs.skipped.push({ at: e.at.getTime(), title: e.title });
+    return keep;
+  });
+}
+async function dndOn() {
+  if (!IS_ANDROID || !NP.FocusQuiet || !S.settings.focusDnd || !timer || !timer.fs) return;
+  try { const r = await NP.FocusQuiet.start({ until: focusSessionEnd() }); if (r && r.pass !== undefined && !!r.pass !== !!S.settings.dndPass) { S.settings.dndPass = !!r.pass; save(); scheduleNativeSoon(); } if (r && !r.access) { S.settings.focusDnd = false; save(); } } catch (e) { console.warn('dnd', e); }
+}
+async function dndOff() { if (!IS_ANDROID || !NP.FocusQuiet) return; try { await NP.FocusQuiet.stop(); } catch (e) { } }
+function dndAsk(el) {
+  if (!NP.FocusQuiet) return;
+  NP.FocusQuiet.status().then(r => {
+    if (r.access) { S.settings.focusDnd = true; S.settings.dndPass = !!r.pass; save(); scheduleNativeSoon(); return; }
+    if (el) el.checked = false;
+    const f = $('#modalBox form.fz'); dndBackTask = f ? (new FormData(f).get('task') || '') : '';
+    openModal(`<div class="alarm"><div class="alarm-icon" style="animation:none">🌙</div><h2>Quiet other apps too?</h2>
+      <p>Android asks you once. On the next screen, find <b>Daily Assistant</b> and switch it on.</p>
+      <p class="muted small">I turn Do Not Disturb on only while you focus, and off again by myself when you finish. Your own Do Not Disturb exceptions still apply. Meetings and alarms from this app still come through.</p>
+      <div class="row center"><button class="ghost" data-action="dndNotNow">Not now</button><button data-action="dndOpen">Open settings</button></div></div>`);
+  }).catch(() => { });
+}
+function dndAfterSettings() {
+  if (!dndWaiting || !NP.FocusQuiet) return; dndWaiting = false;
+  NP.FocusQuiet.status().then(r => {
+    if (r.access) { S.settings.focusDnd = true; S.settings.dndPass = !!r.pass; save(); scheduleNativeSoon(); toast(`🌙 All set, ${dear()}. Other apps will stay quiet while you focus.`); }
+    else toast('No problem. This app\'s own reminders still pause while you focus.');
+    setTimeout(() => openFocusSetup(dndBackTask), 300);
+  }).catch(() => { });
+}
 function restoreTimer() {
   let t = null; try { t = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null'); } catch (e) { }
-  if (!t || !t.end || !(t.kind === 'focus' || t.kind === 'break')) { try { localStorage.removeItem(TIMER_KEY); } catch (e) { } return; }
+  if (!t || !t.end || !(t.kind === 'focus' || t.kind === 'break')) { try { localStorage.removeItem(TIMER_KEY); } catch (e) { } dndOff(); return; }
   if (Date.now() - t.end > 12 * 3600000) { localStorage.removeItem(TIMER_KEY); return; }
   startTimer(t.kind, t.min, {}, t);
+  if (timer && timer.fs) dndOn();
 }
 
 
@@ -2727,6 +2772,8 @@ const actions = {
   studyOpen() { openStudy(); },
   studyMin() { const e = $('#study'); e && e.remove(); },
   focusSetup(d) { openFocusSetup(d && d.id); },
+  dndOpen() { dndWaiting = true; closeModal(); try { NP.FocusQuiet.openAccess(); } catch (e) { } },
+  dndNotNow() { closeModal(); openFocusSetup(dndBackTask); },
   fzSound(d, el) { if (!timer || !timer.fs) return; const order = ['', 'rain', 'hum']; const k = order[(order.indexOf(timer.fs.sound || '') + 1) % 3]; timer.fs.sound = k; timerKeep(); if (timer.kind === 'focus') noiseSet(k); const e = $('#study'); if (e) { e.classList.toggle('raining', k === 'rain'); } el.textContent = FZ_SOUND[k]; },
   fzPark(d, el) { const i = $('#fzPark'); if (!i) return; const x = i.value.trim(); if (!x || !timer || !timer.fs) { i.focus(); return; } timer.fs.parked.push(x.slice(0, 200)); timerKeep(); i.value = ''; const p = $('#fzParked'); if (p) p.textContent = pickOne(['Parked. It will wait for you 🌿', 'Safe and saved. Back to it ✨', 'Got it. Your mind is free again 🌿']); },
   fzFeel(d, el) { el.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); const f = el.closest('.fz-end'); f && (f.dataset.feel = d.feel); },
@@ -2814,6 +2861,7 @@ const changes = {
   lively(el) { S.settings.lively = el.checked; save(); render(); },
   studyScene(el) { S.settings.studyScene = el.checked; save(); render(); },
   focusHold(el) { S.settings.focusHold = el.checked; save(); },
+  fzDnd(el) { if (!el.checked) { S.settings.focusDnd = false; save(); return; } dndAsk(el); },
   toggleRem(el) { const r = S.reminders.find(x => x.id === el.dataset.id); if (r) { r.enabled = el.checked; save(); render(); } }
 };
 let mochiHop = false;
@@ -3167,8 +3215,10 @@ async function scheduleNative() {
     const old = pending.notifications.filter(n => n.id !== TIMER_NID);
     if (old.length) await LN.cancel({ notifications: old.map(n => ({ id: n.id })) });
     // iPhone keeps at most 64 pending notifications per app: send the soonest 60 (the list is topped up each time the app opens)
-    const evs = IS_IOS ? nativeEvents().slice().sort((x, y) => x.at - y.at).slice(0, 60) : nativeEvents();
-    const list = evs.map((e, i) => ({ id: i + 1, title: e.title, body: e.body, schedule: { at: e.at, allowWhileIdle: true }, channelId: e.alarm ? 'alarms' : 'reminders', extra: e.extra, ...(IS_IOS && e.alarm ? { sound: 'gong3.wav' } : {}), smallIcon: 'ic_stat_notify', iconColor: '#2f6f5e' }));
+    let evs = IS_IOS ? nativeEvents().slice().sort((x, y) => x.at - y.at).slice(0, 60) : nativeEvents();
+    evs = focusFilterNative(evs);
+    const pass = dndPass();
+    const list = evs.map((e, i) => ({ id: i + 1, title: e.title, body: e.body, schedule: { at: e.at, allowWhileIdle: true }, channelId: e.alarm ? (pass ? 'alarms_pass' : 'alarms') : pass && e.extra && e.extra.kind === 'meeting' ? 'focus_pass' : 'reminders', extra: e.extra, ...(IS_IOS && e.alarm ? { sound: 'gong3.wav' } : {}), smallIcon: 'ic_stat_notify', iconColor: '#2f6f5e' }));
     list.forEach(n => { n.title = stripEmo(n.title); n.body = stripEmo(n.body); });
     if (list.length) await LN.schedule({ notifications: list });
   } catch (e) { console.warn('schedule failed', e); }
@@ -3208,7 +3258,7 @@ async function initNative() {
       NP.App.minimizeApp();
     });
     NP.App.addListener('pause', () => { flushPending(); autoBackup(false, true); });
-    NP.App.addListener('resume', () => { applyWidgetTicks(); tick(); scheduleNative(); pushWidget(); autoBackup(false); if (S.settings.onboarded) render(); });
+    NP.App.addListener('resume', () => { dndAfterSettings(); applyWidgetTicks(); tick(); scheduleNative(); pushWidget(); autoBackup(false); if (S.settings.onboarded) render(); });
   }
   // Android's picker filters by MIME type and often greys out .json/.csv/.md files, so let any file be picked
   ['#icsFile', '#importFile', '#mentorFile'].forEach(q => $(q) && $(q).removeAttribute('accept'));
