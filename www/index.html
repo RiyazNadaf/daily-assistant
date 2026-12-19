@@ -865,13 +865,28 @@ function defaultState() {
     fired: {}, snoozes: []
   };
 }
+/* Data safety: a once-a-day shadow copy (only while small enough not to crowd storage),
+   and a damaged save is set aside instead of being overwritten. */
+const SAFE_KEY = KEY + '.safe', SAFE_MAX = 1.5e6;
 function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return normalize(JSON.parse(raw));
-  } catch (e) { console.error(e); }
+  const raw = localStorage.getItem(KEY);
+  try { if (raw) return normalize(JSON.parse(raw)); }
+  catch (e) {
+    console.error(e);
+    try { localStorage.setItem(KEY + '.damaged-' + Date.now(), raw); } catch (x) { }
+    try { const safe = JSON.parse(localStorage.getItem(SAFE_KEY) || 'null'); if (safe && safe.days) { setTimeout(() => toast('Your data was restored from your latest safety copy ✓'), 1500); return normalize(safe); } } catch (x) { }
+  }
   return defaultState();
 }
+function shadowCopy(json) {
+  try {
+    const day = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem(SAFE_KEY + '.day') === day) return;
+    if (json.length > SAFE_MAX) { localStorage.removeItem(SAFE_KEY); return; }
+    localStorage.setItem(SAFE_KEY, json); localStorage.setItem(SAFE_KEY + '.day', day);
+  } catch (e) { try { localStorage.removeItem(SAFE_KEY); } catch (x) { } }
+}
+let bigWarned = 0;
 function normalize(s) {
   const d = defaultState();
   s.settings = { ...d.settings, ...(s.settings || {}) };
@@ -888,9 +903,19 @@ function normalize(s) {
 let S = load();
 const grats = day => !day ? [] : Array.isArray(day.gratitude) ? day.gratitude : (day.gratitude ? [String(day.gratitude)] : []);
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); if (typeof scheduleNativeSoon === 'function') scheduleNativeSoon(); }
-  catch (e) { toast('⚠️ Could not save. Storage may be full. Export a backup in Settings.'); }
+  try {
+    const json = JSON.stringify(S);
+    localStorage.setItem(KEY, json); shadowCopy(json);
+    if (json.length > 3.5e6 && Date.now() - bigWarned > 864e5) { bigWarned = Date.now(); setTimeout(() => toast('💾 You have lots of lovely history saved. Please export a backup to keep it safe.'), 500); }
+    if (typeof scheduleNativeSoon === 'function') scheduleNativeSoon(); }
+  catch (e) { try { localStorage.removeItem(SAFE_KEY); localStorage.setItem(KEY, JSON.stringify(S)); return; } catch (x) { } toast('⚠️ Could not save. Storage may be full. Export a backup in Settings.'); }
 }
+// Ask the browser to keep our storage (so it is never cleared to free up space)
+try { navigator.storage && navigator.storage.persist && navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => { }); } catch (e) { }
+// Save the journal right away if the app is closed or hidden mid-typing
+function flushPending() { try { if (typeof jTimer === "undefined" || !jTimer) return; } catch (e) { return; } if (jTimer) { clearTimeout(jTimer); jTimer = null; const el = document.getElementById('journal'); if (el) { getDay(sel, true).journal.text = el.value; } save(); } }
+addEventListener('pagehide', () => flushPending());
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushPending(); });
 function emptyDay() { return { tasks: [], meetings: [], water: 0, focus: [], workouts: [], meditation: [], metime: [], sleep: { bed: '', wake: '', quality: 0 }, journal: { text: '', mood: '' }, gratitude: [] }; }
 function getDay(d, create) {
   let x = S.days[d];
@@ -2605,7 +2630,7 @@ function celebrate() {
 let jTimer = null;
 function journalInput(el) {
   clearTimeout(jTimer); const d = sel; $('#jSaved') && ($('#jSaved').textContent = 'Saving…');
-  jTimer = setTimeout(() => { getDay(d, true).journal.text = el.value; save(); const s = $('#jSaved'); if (s) s.textContent = 'Saved ✓'; }, 400);
+  jTimer = setTimeout(() => { jTimer = null; getDay(d, true).journal.text = el.value; save(); const s = $('#jSaved'); if (s) s.textContent = 'Saved ✓'; }, 400);
 }
 
 document.addEventListener('submit', e => {
@@ -2705,7 +2730,7 @@ function openExport(aud = 'doctor') {
   const on = new Set(AUDIENCE[aud]);
   openModal(`<h2>✦ Export my journey</h2><p class="muted small">A positive summary of your patterns. Nothing leaves your device unless you share it.</p>
     <form id="expForm" class="stack" onsubmit="return false">
-      <label>Period<select name="days"><option value="14">Last 2 weeks</option><option value="30" selected>Last month</option><option value="90">Last 3 months</option></select></label>
+      <label>Period<select name="days"><option value="14">Last 2 weeks</option><option value="30" selected>Last month</option><option value="90">Last 3 months</option><option value="all">Everything so far</option></select></label>
       <div><div class="small muted" style="margin-bottom:6px">For</div><div class="opt">${[['doctor', '🩺 Doctor', 'Sleep, movement, mood'], ['mentor', '🎓 Mentor', 'Tasks, focus, goals'], ['me', '✨ Me / AI', 'Everything']].map(([k, l, s]) => `<label><input type="radio" name="aud" value="${k}" ${k === aud ? 'checked' : ''} data-change="expAud"><span><b>${l}</b><br><span class="muted small">${s}</span></span></label>`).join('')}</div></div>
       <div><div class="small muted" style="margin-bottom:6px">Include</div><div class="opt">${EXPORT_AREAS.map(([k, l]) => `<label><input type="checkbox" name="a_${k}" ${on.has(k) ? 'checked' : ''}>${l}</label>`).join('')}</div></div>
       <label class="chk"><input type="checkbox" name="journal"> Include journal text (private, off by default)</label>
@@ -2717,7 +2742,9 @@ function openExport(aud = 'doctor') {
 }
 function exportOpts() {
   const f = $('#expForm'); const fd = f ? Object.fromEntries(new FormData(f)) : {};
-  return { days: +(fd.days || 30), aud: fd.aud || 'me', areas: EXPORT_AREAS.map(a => a[0]).filter(k => fd['a_' + k]), journal: !!fd.journal };
+  const first = Object.keys(S.days).filter(d => d <= todayStr()).sort()[0] || todayStr();
+  const all = Math.round((parse(todayStr()) - parse(first)) / 864e5) + 1;
+  return { days: fd.days === 'all' ? Math.max(1, all) : +(fd.days || 30), aud: fd.aud || 'me', areas: EXPORT_AREAS.map(a => a[0]).filter(k => fd['a_' + k]), journal: !!fd.journal };
 }
 function exportRows(o) {
   const end = todayStr(), start = addDays(end, -(o.days - 1)), A = new Set(o.areas);
@@ -2869,10 +2896,13 @@ async function writeBackupFile(name) {
   toast(IS_IOS ? '⚠️ Could not save the backup file. Please try again.' : '⚠️ Could not save the backup file. Check storage permission in Android settings.');
   return null;
 }
-async function autoBackup(force) {
+let lastPauseBackup = 0;
+async function autoBackup(force, onPause) {
   if (!NATIVE || !Object.keys(S.days).length) return;
   const key = 'dailyAssistant.lastAuto';
-  if (!force && localStorage.getItem(key) === todayStr()) return;
+  // leaving the app refreshes the latest backup (at most every 30 min), so today's work is in the file too
+  if (onPause) { if (Date.now() - lastPauseBackup < 30 * 60000) return; lastPauseBackup = Date.now(); }
+  else if (!force && localStorage.getItem(key) === todayStr()) return;
   const ok = await writeBackupFile('daily-assistant-backup-latest.json');
   if (ok) { await writeBackupFile(`daily-assistant-week-${weekStart(todayStr())}.json`); localStorage.setItem(key, todayStr()); S.settings.lastBackup = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); }
 }
@@ -2980,6 +3010,7 @@ async function initNative() {
       if (tab !== 'today') { tab = 'today'; render(); return; }
       NP.App.minimizeApp();
     });
+    NP.App.addListener('pause', () => { flushPending(); autoBackup(false, true); });
     NP.App.addListener('resume', () => { applyWidgetTicks(); tick(); scheduleNative(); pushWidget(); autoBackup(false); if (S.settings.onboarded) render(); });
   }
   // Android's picker filters by MIME type and often greys out .json/.csv/.md files, so let any file be picked
