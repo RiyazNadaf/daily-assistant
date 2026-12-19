@@ -1587,8 +1587,8 @@ function renderSettings(v) {
     <div><button>Save</button></div></form></div></details>
   <details class="card fold" data-fold="set-data" ${(S.ui.open["set-data"] ?? false) ? "open" : ""}><summary><h2>💾 Your data</h2></summary><div class="body">
     <p><b>Last backup:</b> ${S.settings.lastBackup ? new Date(S.settings.lastBackup).toLocaleString() + (Date.now() - S.settings.lastBackup > 7 * 864e5 ? ' ⚠️ over a week ago' : ' ✓') : 'never ⚠️'}</p>
-    <p class="muted small">Everything is stored only in this browser on this computer. Nothing is uploaded. Export a backup now and then, especially before clearing browser data.</p>
-    <div class="row"><button data-action="exportData">Export backup (.json)</button><button class="ghost" data-action="importData">Import backup file</button>${NATIVE ? '' : '<button class="ghost" data-action="copyBackup">Copy backup</button>'}${NATIVE ? '<button class="ghost" data-action="restoreBackup">Restore latest auto-backup</button>' : ''}</div>
+    <p class="muted small">Everything is stored only ${NATIVE ? 'on this phone' : 'in this browser on this computer'}. Nothing is uploaded. Export a backup now and then, especially ${NATIVE ? 'before uninstalling or changing phones' : 'before clearing browser data'}.</p>
+    <div class="row"><button data-action="exportData">Export backup (.json)</button><button class="ghost" data-action="importData">Import backup file</button>${NATIVE ? '' : '<button class="ghost" data-action="copyBackup">Copy backup</button><button class="ghost" data-action="pasteBackup">Paste a backup</button>'}${NATIVE ? '<button class="ghost" data-action="restoreBackup">Restore latest auto-backup</button>' : ''}</div>
     ${NATIVE ? '<p class="muted small">The app also saves an automatic backup every day to <b>Documents/DailyAssistant</b> on your phone.</p>' : ''}
     <h3>Health notes</h3><p class="note">Daily Assistant is a wellbeing and productivity companion, not medical advice. For health concerns, please talk to a doctor.</p><p class="muted small">${S.settings.health.note ? esc(S.settings.health.note) : 'None.'} <button class="link" data-action="healthOpen">Edit health goals</button></p>
     <h3>Share your journey</h3><p class="muted small">Create a report for your doctor or mentor, or data for an AI assistant. Nothing leaves your device unless you share it.</p><div class="row"><button data-action="exportOpen">✦ Export my journey</button><button class="ghost" data-action="mentorOpen">🎓 Import mentor notes</button></div>
@@ -2301,7 +2301,7 @@ function parseIcsDate(v, p) {
   return { date: new Date(y, mo - 1, d, h, mi, s), allDay: false };
 }
 function parseICS(text) {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n'), events = [];
+  const lines = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n').map(l => l.trimEnd()), events = [];
   let ev = null, depth = 0;
   for (const line of lines) {
     if (line === 'BEGIN:VEVENT') { ev = { EXDATE: [] }; depth = 0; continue; }
@@ -2315,6 +2315,7 @@ function parseICS(text) {
     params.forEach(x => { const j = x.indexOf('='); if (j > 0) p[x.slice(0, j).toUpperCase()] = x.slice(j + 1); });
     if (['SUMMARY', 'LOCATION', 'UID', 'RRULE', 'STATUS'].includes(N)) ev[N] = unescIcs(val);
     else if (N === 'DTSTART' || N === 'DTEND') ev[N] = parseIcsDate(val, p);
+    else if (N === 'RECURRENCE-ID') ev.RECUR = parseIcsDate(val, p);
     else if (N === 'DURATION') ev.DURATION = val;
     else if (N === 'EXDATE') val.split(',').forEach(x => { const r = parseIcsDate(x, p); if (r) ev.EXDATE.push(fmt(r.date)); });
   }
@@ -2326,16 +2327,25 @@ function occurrences(ev, from, to) {
   if (!ev.RRULE) return [start];
   const r = Object.fromEntries(ev.RRULE.split(';').map(x => x.split('=')).map(([k, v]) => [k.toUpperCase(), v]));
   const freq = r.FREQ, interval = +r.INTERVAL || 1, count = r.COUNT ? +r.COUNT : Infinity;
-  const until = r.UNTIL ? (parseIcsDate(r.UNTIL, {}) || {}).date : null;
-  const by = r.BYDAY ? r.BYDAY.split(',').map(x => ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(x.slice(-2))) : null;
+  const u = r.UNTIL ? parseIcsDate(r.UNTIL, {}) : null;
+  // a date-only UNTIL means "up to and including that day"
+  const until = u ? (u.allDay ? new Date(u.date.getFullYear(), u.date.getMonth(), u.date.getDate(), 23, 59, 59) : u.date) : null;
+  const by = r.BYDAY ? r.BYDAY.split(',').map(x => ({ wd: ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(x.slice(-2).toUpperCase()), n: parseInt(x, 10) || 0 })) : null;
+  const byMd = r.BYMONTHDAY ? r.BYMONTHDAY.split(',').map(Number) : null;
+  const wk0 = new Date(start); wk0.setDate(start.getDate() - (start.getDay() + 6) % 7); // Monday of the first week (WKST=MO)
   const out = []; let n = 0;
-  for (let i = 0; i < 6000; i++) {
+  for (let i = 0; i < 20000; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     if ((until && d > until) || d > to) break;
+    const wd = d.getDay(), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(), dt = d.getDate();
+    const dayHit = () => by.some(b => b.wd === wd && (!b.n || (b.n > 0 ? Math.ceil(dt / 7) === b.n : Math.ceil((dim - dt + 1) / 7) === -b.n)));
     let ok = false;
-    if (freq === 'DAILY') ok = i % interval === 0 && (!by || by.includes(d.getDay()));
-    else if (freq === 'WEEKLY') ok = Math.floor((i + start.getDay()) / 7) % interval === 0 && (by ? by.includes(d.getDay()) : d.getDay() === start.getDay());
-    else if (freq === 'MONTHLY') { const mo = (d.getFullYear() - start.getFullYear()) * 12 + d.getMonth() - start.getMonth(); ok = d.getDate() === start.getDate() && mo % interval === 0; }
+    if (freq === 'DAILY') ok = i % interval === 0 && (!by || by.some(b => b.wd === wd));
+    else if (freq === 'WEEKLY') ok = Math.floor(Math.round((d - wk0) / 864e5) / 7) % interval === 0 && (by ? by.some(b => b.wd === wd) : wd === start.getDay());
+    else if (freq === 'MONTHLY') {
+      const mo = (d.getFullYear() - start.getFullYear()) * 12 + d.getMonth() - start.getMonth();
+      ok = mo % interval === 0 && (byMd ? byMd.some(x => x === dt || (x < 0 && dim + x + 1 === dt)) : by ? dayHit() : dt === start.getDate());
+    }
     else if (freq === 'YEARLY') ok = d.getDate() === start.getDate() && d.getMonth() === start.getMonth() && (d.getFullYear() - start.getFullYear()) % interval === 0;
     else { if (i === 0) out.push(d); break; }
     if (!ok) continue;
@@ -2348,11 +2358,14 @@ function importIcsText(text) {
   const evs = parseICS(text), from = parse(addDays(todayStr(), -30)), to = parse(addDays(todayStr(), 120));
   let added = 0, skipped = 0, total = 0;
   const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  // single changed/moved instances of a repeating meeting (RECURRENCE-ID) replace the original slot
+  const moved = new Set(evs.filter(e => e.RECUR && e.UID).map(e => `${e.UID}|${fmt(e.RECUR.date)}|${e.RECUR.allDay ? '' : hm(e.RECUR.date)}`));
   for (const ev of evs) {
     if (!ev.DTSTART || (ev.STATUS || '').toUpperCase() === 'CANCELLED') continue;
     total++;
     const len = ev.DTEND ? ev.DTEND.date - ev.DTSTART.date : durMs(ev.DURATION);
     for (const occ of occurrences(ev, ev.RRULE ? from : new Date(0), to)) {
+      if (ev.RRULE && !ev.RECUR && moved.has(`${ev.UID}|${fmt(occ)}|${ev.DTSTART.allDay ? '' : hm(occ)}`)) continue;
       const ds = fmt(occ), start = ev.DTSTART.allDay ? '' : hm(occ), end = ev.DTSTART.allDay || !len ? '' : hm(new Date(occ.getTime() + len));
       const key = `${ev.UID || ev.SUMMARY}|${ds}|${start}`, day = getDay(ds, true);
       if (day.meetings.some(m => m.key === key)) { skipped++; continue; }
@@ -2561,6 +2574,8 @@ const actions = {
   },
   async copyBackup() { try { await navigator.clipboard.writeText(JSON.stringify(S)); toast('📋 Backup copied. Paste it into a note or email to keep it safe.'); } catch (e) { toast('Copying is not allowed here. Use Export instead.'); } },
   importData() { $('#importFile').click(); },
+  pasteBackup() { openModal(`<h2>Paste a backup</h2><p class="muted small">Paste the text you saved with Copy backup.</p><textarea id="pasteBackupText" style="min-height:140px" placeholder="{&quot;days&quot;: …}"></textarea><div class="row end"><button class="ghost" data-action="closeModal">Cancel</button><button data-action="pasteBackupGo">Restore</button></div>`); },
+  pasteBackupGo() { const t = ($('#pasteBackupText') || {}).value; closeModal(); restoreFromText(t); },
   sampleData() { askConfirm('Add 5 weeks of sample data to past days? Today and future days are not touched.', 'Add sample data', () => { sampleData(); toast('Sample data added. Open Reports to explore.'); render(); }); },
   confirmYes() { const cb = confirmCb; confirmCb = null; closeModal(); cb && cb(); },
   clearData() { askConfirm('Delete all your data from this device? This cannot be undone, so export a backup first if unsure.', 'Delete everything', () => { S = defaultState(); save(); sel = todayStr(); toast('All data deleted.'); render(); }); }
@@ -2610,18 +2625,17 @@ document.addEventListener('change', e => {
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.fold) { S.ui.open[d.dataset.fold] = d.open; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (x) { } } }, true);
 document.addEventListener('input', e => { if (e.target.id === 'journal') journalInput(e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modalLocked) closeModal(); });
-$('#importFile').addEventListener('change', e => {
+function restoreFromText(text) {
+  let data = null;
+  try { data = JSON.parse(String(text || '').trim()); } catch (e) { }
+  if (!data || typeof data !== 'object' || !data.days || typeof data.days !== 'object') { toast("That doesn't look like a Daily Assistant backup. Your data is unchanged."); return; }
+  const n = Object.keys(data.days).length;
+  askConfirm(`Restore this backup (${plural(n, 'day')} of data)? It replaces what is in the app now.`, 'Restore', () => { S = normalize(data); save(); sel = todayStr(); toast('Backup restored ✓ Welcome back!'); render(); });
+}
+$('#importFile').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return;
-  const rd = new FileReader();
-  rd.onload = () => {
-    try {
-      const data = JSON.parse(rd.result);
-      if (!data || typeof data !== 'object' || !data.days) throw new Error('Not a Daily Assistant backup');
-      S = normalize(data); save(); toast('Backup imported ✓'); render();
-    } catch (err) { toast('⚠️ Could not import: ' + err.message); }
-    e.target.value = '';
-  };
-  rd.readAsText(file);
+  e.target.value = '';
+  try { restoreFromText(await file.text()); } catch (err) { toast("Couldn't open that file. Your data is unchanged."); }
 });
 
 /* ============ Mentor notes import ============ */
@@ -2632,6 +2646,15 @@ function openMentor() {
     <div class="row end" style="margin-top:8px">${micBtn('mentorText', 'Dictate notes')}</div><textarea id="mentorText" placeholder="- Read chapter 3 of Atomic Habits&#10;- Prepare portfolio review&#10;   - Pick 3 best projects&#10;   - Write one-line summaries" style="margin-top:10px;min-height:130px"></textarea>
     <div class="row end"><button class="ghost" data-action="mentorParse">Preview</button></div>
     <div id="mentorPreview"></div>`);
+}
+function csvCells(line) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === ',') { out.push(cur.trim()); cur = ''; } else cur += c;
+  }
+  out.push(cur.trim()); return out;
 }
 function parseMentor(text, name = '') {
   const items = []; text = String(text || '');
@@ -2645,7 +2668,7 @@ function parseMentor(text, name = '') {
   for (let raw of text.replace(/\r/g, '').split('\n')) {
     if (!raw.trim() || /^\s*#/.test(raw)) continue;
     let date = '';
-    if (isCsv) { const cells = raw.split(',').map(c => c.trim().replace(/^"|"$/g, '')); if (/^(title|task|goal)$/i.test(cells[0])) continue; raw = cells[0]; date = cells.find(c => /^\d{4}-\d{2}-\d{2}$/.test(c)) || ''; }
+    if (isCsv) { const cells = csvCells(raw); if (/^(title|task|goal)$/i.test(cells[0])) continue; raw = cells[0]; date = cells.find(c => /^\d{4}-\d{2}-\d{2}$/.test(c)) || ''; }
     const indent = /^(\s{2,}|\t)/.test(raw);
     const title = raw.trim().replace(/^([-*•·]|\d+[.)]|\[\s?[xX ]?\s?\])\s*/, '').replace(/^\[\s?[xX ]?\s?\]\s*/, '').trim();
     if (!title) continue;
@@ -2813,7 +2836,7 @@ async function doExport(fmt) {
   const o = exportOpts(), rows = exportRows(o), stamp = todayStr();
   if (!o.areas.length && !o.journal) return toast('Choose at least one area to include.');
   try {
-    if (fmt === 'csv') await saveOut(`daily-assistant-journey-${stamp}.csv`, new Blob([csvOf(rows)], { type: 'text/csv' }));
+    if (fmt === 'csv') await saveOut(`daily-assistant-journey-${stamp}.csv`, new Blob(['\uFEFF' + csvOf(rows)], { type: 'text/csv' }));
     else if (fmt === 'json') await saveOut(`daily-assistant-journey-${stamp}.json`, new Blob([JSON.stringify({ app: 'Daily Assistant', period_days: o.days, prepared_for: o.aud, note: 'Self-tracked data. Not medical advice.', summary: Object.fromEntries(exportSummary(o, rows)), days: rows }, null, 2)], { type: 'application/json' }));
     else { toast('✦ Preparing your PDF…'); await saveOut(`daily-assistant-journey-${stamp}.pdf`, await pdfOf(o, rows)); }
   } catch (e) { console.error(e); toast('⚠️ Export failed: ' + (e.message || e)); }
@@ -2835,10 +2858,13 @@ async function requestStoragePermission() {
   if (!NATIVE) return true;
   try { const r = await NP.Filesystem.requestPermissions(); const ok = r.publicStorage === 'granted'; if (ok) autoBackup(true); return ok; } catch (e) { return false; }
 }
+// After a reinstall, Android (11+) won't let the app overwrite files its old install made in Documents,
+// so if the normal name fails we write a second copy tagged for this install, still in Documents.
+function installTag() { let t = localStorage.getItem('dailyAssistant.installTag'); if (!t) { t = Math.random().toString(36).slice(2, 6); localStorage.setItem('dailyAssistant.installTag', t); } return t; }
 async function writeBackupFile(name) {
   const data = JSON.stringify(S);
-  for (const directory of ['DOCUMENTS', 'EXTERNAL']) {
-    try { await NP.Filesystem.writeFile({ path: `DailyAssistant/${name}`, data, directory, encoding: 'utf8', recursive: true }); return directory === 'DOCUMENTS' ? `Documents/DailyAssistant/${name}` : `app storage/DailyAssistant/${name}`; } catch (e) { console.warn('backup write failed', directory, e); }
+  for (const [directory, nm] of [['DOCUMENTS', name], ['DOCUMENTS', name.replace(/\.json$/, `-${installTag()}.json`)], ['EXTERNAL', name]]) {
+    try { await NP.Filesystem.writeFile({ path: `DailyAssistant/${nm}`, data, directory, encoding: 'utf8', recursive: true }); return directory === 'DOCUMENTS' ? `Documents/DailyAssistant/${nm}` : `app storage/DailyAssistant/${nm}`; } catch (e) { console.warn('backup write failed', directory, nm, e); }
   }
   toast(IS_IOS ? '⚠️ Could not save the backup file. Please try again.' : '⚠️ Could not save the backup file. Check storage permission in Android settings.');
   return null;
@@ -2851,15 +2877,17 @@ async function autoBackup(force) {
   if (ok) { await writeBackupFile(`daily-assistant-week-${weekStart(todayStr())}.json`); localStorage.setItem(key, todayStr()); S.settings.lastBackup = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); }
 }
 async function restoreFromPhone() {
-  for (const directory of ['DOCUMENTS', 'EXTERNAL']) {
+  for (const [directory, nm] of [['DOCUMENTS', `daily-assistant-backup-latest-${installTag()}.json`], ['DOCUMENTS', 'daily-assistant-backup-latest.json'], ['EXTERNAL', 'daily-assistant-backup-latest.json']]) {
     try {
-      const r = await NP.Filesystem.readFile({ path: 'DailyAssistant/daily-assistant-backup-latest.json', directory, encoding: 'utf8' });
+      const r = await NP.Filesystem.readFile({ path: `DailyAssistant/${nm}`, directory, encoding: 'utf8' });
       const data = JSON.parse(r.data);
       if (!data.days) throw new Error('bad');
       askConfirm(`Restore the automatic backup (${Object.keys(data.days).length} days of data)? This replaces what is in the app now.`, 'Restore', () => { S = normalize(data); save(); toast('Backup restored ✓'); render(); }); return;
     } catch (e) { }
   }
-  toast('No automatic backup found yet.');
+  // After a reinstall Android may not let the app read its old files directly: let the person pick it instead
+  toast('Please pick daily-assistant-backup-latest.json from Documents/DailyAssistant.');
+  setTimeout(() => $('#importFile').click(), 600);
 }
 function scheduleNativeSoon() { if (!NATIVE) return; clearTimeout(schedTimer); schedTimer = setTimeout(() => { scheduleNative(); pushWidget(); }, 1200); }
 async function pushWidget() {
@@ -2954,7 +2982,8 @@ async function initNative() {
     });
     NP.App.addListener('resume', () => { applyWidgetTicks(); tick(); scheduleNative(); pushWidget(); autoBackup(false); if (S.settings.onboarded) render(); });
   }
-  $('#icsFile').removeAttribute('accept'); $('#importFile').removeAttribute('accept');
+  // Android's picker filters by MIME type and often greys out .json/.csv/.md files, so let any file be picked
+  ['#icsFile', '#importFile', '#mentorFile'].forEach(q => $(q) && $(q).removeAttribute('accept'));
   await applyWidgetTicks(); scheduleNative(); pushWidget(); autoBackup(false);
 }
 
